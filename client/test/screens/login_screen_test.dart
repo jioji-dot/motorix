@@ -94,6 +94,18 @@ void main() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('el_menu_de_usuario_es_compacto_y_queda_al_fondo_de_la_barra', (tester) async {
+      tester.view.physicalSize = const Size(1600, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await bombearApp(tester, apiBasica('RECEPTIONIST'));
+      await iniciarSesion(tester);
+
+      final menu = find.byTooltip('Menú de usuario');
+      expect(tester.getSize(menu).height, lessThan(80), reason: 'El botón del usuario no debe estirarse por toda la barra');
+      expect(tester.getBottomLeft(menu).dy, greaterThan(900 - 80), reason: 'El botón del usuario debe quedar al fondo de la barra');
+    });
+
     testWidgets('pide_confirmacion_y_conserva_la_sesion_si_se_cancela', (tester) async {
       await bombearApp(tester, apiBasica('RECEPTIONIST'));
       await iniciarSesion(tester);

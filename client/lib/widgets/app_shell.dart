@@ -200,6 +200,8 @@ class _UserMenu extends StatelessWidget {
               SizedBox(
                 width: 150,
                 child: Column(
+                  // Sin esto la columna ocupa toda la altura de la barra y el botón se estira hasta el fondo.
+                  mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
