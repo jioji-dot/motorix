@@ -11,8 +11,13 @@ import { buildConnectionOptions } from '../config/db.js';
 const carpeta = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'database', 'migrations');
 
 async function main() {
-  const conexion = await mysql.createConnection(buildConnectionOptions(env.db, { multipleStatements: true }));
+  // Se conecta sin base para crearla si no existe (en TiDB Cloud el clúster nuevo solo trae la base `test`).
+  const conexion = await mysql.createConnection(
+    buildConnectionOptions({ ...env.db, database: undefined }, { multipleStatements: true }),
+  );
   try {
+    await conexion.query(`CREATE DATABASE IF NOT EXISTS ${mysql.escapeId(env.db.database)} DEFAULT CHARACTER SET utf8mb4`);
+    await conexion.query(`USE ${mysql.escapeId(env.db.database)}`);
     await conexion.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       version   VARCHAR(100) NOT NULL PRIMARY KEY,
       appliedAt DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP
