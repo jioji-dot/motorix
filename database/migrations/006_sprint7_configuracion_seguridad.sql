@@ -29,9 +29,10 @@ CREATE TABLE service_types (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Enlace opcional de una línea de servicio de una orden con un tipo de servicio (las líneas existentes quedan sin tipo).
+-- Van en instrucciones separadas: TiDB Cloud no admite crear el índice y la llave sobre una columna agregada en el mismo ALTER.
+ALTER TABLE order_services ADD COLUMN serviceTypeId INT UNSIGNED NULL;
+ALTER TABLE order_services ADD KEY idx_order_services_type (serviceTypeId);
 ALTER TABLE order_services
-  ADD COLUMN serviceTypeId INT UNSIGNED NULL,
-  ADD KEY idx_order_services_type (serviceTypeId),
   ADD CONSTRAINT fk_order_services_type FOREIGN KEY (serviceTypeId) REFERENCES service_types (id);
 
 -- Marca de la última actividad del usuario para cerrar la sesión por inactividad.
