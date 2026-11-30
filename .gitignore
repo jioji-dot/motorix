@@ -13,3 +13,9 @@ coverage/
 Thumbs.db
 .vscode/
 .idea/
+
+# Configuración local de Claude Code
+.claude/settings.local.json
+
+# Datos de conexión a la nube (TiDB Cloud). NO se versiona.
+.env.produccion

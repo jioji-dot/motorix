@@ -294,6 +294,21 @@ Cuando una refacción sea utilizada en una orden, el sistema debe
 reflejar la salida correspondiente del inventario. La implementación
 debe evitar que el stock quede en valores inválidos.
 
+### Precios y visibilidad (Sprint 5)
+
+-   Cada línea de refacción de una orden guarda el **precio de venta
+    vigente al agregarla**; un cambio posterior del catálogo no la
+    modifica, ni tampoco a los pagos y tickets ya emitidos.
+-   El **precio de compra** solo lo ve el administrador. El **mecánico no
+    ve ningún precio ni importe de refacciones ni el total de la orden**
+    (sí ve los importes de servicios y mano de obra); recepción ve el
+    precio de venta y los importes, nunca el de compra. El servidor
+    aplica esta regla en todas las consultas.
+-   Los precios van de 0 a 99,999,999.99 con dos decimales; el importe de
+    una línea y el total de una orden tampoco pueden superar ese máximo.
+-   Guardar una venta menor al precio de compra exige una confirmación
+    explícita del administrador.
+
 ------------------------------------------------------------------------
 
 ## 6.8 Pagos
@@ -356,11 +371,49 @@ duplicar datos solo para estadísticas.
 
 ## 6.12 Notificaciones internas
 
-Debe contemplar avisos relacionados con: - Mantenimientos próximos. -
-Mantenimientos vencidos. - Citas. - Stock bajo. - Órdenes que requieran
-atención.
+Implementado en el **Sprint 6** (`specs/006-notificaciones-internas/`). Los avisos **se calculan al consultar** a partir de los módulos
+de origen (no se guardan); solo se guarda qué avisos leyó cada usuario (`notification_reads`) y a qué clientes ya se les avisó
+(`client_notices`).
+
+- **Tipos de aviso**: mantenimientos vencidos y próximos (mismos márgenes y clasificación que Mantenimientos), citas de hoy
+  (Pendientes y Confirmadas, igual que el panel de control), refacciones agotadas y con stock bajo (solo activas) y órdenes detenidas
+  (abiertas con **72 horas o más sin cambio de estado**, medido con el último registro del historial de estados).
+- **Quién ve qué**: el administrador ve todos los tipos y la insignia de alertas en Inventario; recepción ve todos menos stock; el
+  mecánico solo ve las órdenes detenidas asignadas a él. El filtro se aplica en el servidor.
+- **Identidad y lectura**: un aviso se identifica por tipo, objeto y estado (`MANT:12:VENCIDO`, `STOCK:5:AGOTADO`, `CITA:8`, `ORDEN:7`);
+  si el estado cambia (próximo a vencido, bajo a agotado) reaparece como no leído, y la lectura de un aviso que ya no existe se descarta.
+- **Campana**: contador de no leídos («99+» desde 100), panel agrupado por tipo con tope de 10 avisos por tipo y conteo total, actualización
+  al iniciar sesión, al cambiar de sección y cada 60 segundos; los avisos del panel no muestran teléfonos.
+- **Clientes por avisar** (administrador y recepción): lista de vehículos listos (orden Terminada sin entregar), citas de mañana y
+  mantenimientos próximos o vencidos, con teléfono. Marcar a un cliente como avisado guarda quién y cuándo, con una nota opcional de
+  255 caracteres, **una sola vez por hecho**. La aplicación **no envía mensajes** (la mensajería al cliente quedó fuera del alcance).
+- **API**: `GET /api/notifications`, `POST /api/notifications/read`, `GET /api/client-notices` y `POST /api/client-notices`; código de error
+  nuevo `NOTICE_NOT_APPLICABLE` (409).
 
 ------------------------------------------------------------------------
+
+## 6.13 Configuración, reportes, términos y seguridad
+
+Implementado en el **Sprint 7** (`specs/007-reportes-configuracion/`), el último del proyecto. Todo lo de esta sección es exclusivo del
+administrador salvo lo indicado.
+
+- **Configuración del taller**: nombre, dirección y teléfono del ticket y los márgenes de «Próximo» (de 1 a 365 días y de 1 a 100,000 km). Se
+  leen de la base en cada consulta; sin valores guardados se usan `WORKSHOP_*` de `.env` y los de siempre (15 días y 500 km).
+- **Ticket**: guarda al generarse una instantánea de los datos del taller y el «Próximo servicio»; los tickets anteriores al sprint se arman con
+  los datos vigentes.
+- **Catálogo de tipos de servicio** con intervalo en días y en kilómetros (nunca se borran). Una línea de servicio de una orden puede enlazarse
+  a un tipo; con eso se propone el próximo mantenimiento (`GET /orders/:id/maintenance-proposal`) y se calcula el próximo servicio del ticket.
+- **Reportes** (ingresos por periodo, servicios frecuentes, productividad por mecánico, refacciones con costo y margen, rotación de
+  inventario) para un rango de hasta 366 días, con importes en centavos enteros y exportación a CSV (UTF-8 con BOM) con un enlace de 60 segundos.
+  El costo es el precio de compra vigente; con precio de compra 0 la refacción sale «sin costo» y no entra en el margen total. La rotación es
+  la salida por órdenes del periodo entre la existencia actual.
+- **Términos y condiciones y aviso de privacidad**: versiones numeradas; cada usuario acepta la vigente una vez; el servidor responde
+  `403 TERMS_NOT_ACCEPTED` en toda ruta protegida si falta la aceptación (exentas: `/auth/me` y `/terms/current` y `/terms/accept`). Los textos
+  sembrados son una plantilla que el taller debe revisar; no es asesoría legal.
+- **Seguridad**: bitácora de acciones sensibles (solo lectura, sin secretos), cierre de sesión a los 30 minutos sin actividad (la consulta
+  automática de avisos no cuenta), encabezados de seguridad con un middleware propio (sin `helmet`) y la política de contraseñas del Sprint 1.
+- **API nueva**: `/settings`, `/service-types`, `/terms`, `/audit-log` y `/reports`; códigos de error nuevos `TERMS_NOT_ACCEPTED`,
+  `SESSION_INACTIVE` y `SERVICE_TYPE_DUPLICATE`.
 
 # 7. Funcionalidad fuera del MVP actual
 
@@ -996,6 +1049,17 @@ Orden terminada
 
 ------------------------------------------------------------------------
 
+## 14.2 Sprint posterior al MVP
+
+El **Sprint 5** (precios de refacciones y cobro completo) es el primer sprint posterior al MVP y fue aprobado en la enmienda 1.1.0 de la
+constitución (2026-11-03). Su alcance está en `docs/sprints/sprint-5-precios-refacciones-cobro.md` y su especificación en
+`specs/005-precios-refacciones-cobro/`.
+
+El **Sprint 6** (notificaciones internas y clientes por avisar) fue aprobado en la enmienda 1.2.0 de la constitución (2026-11-24). Su
+alcance está en `docs/sprints/sprint-6-notificaciones-internas.md` y su especificación en `specs/006-notificaciones-internas/`; **está
+implementado** (migración `005_sprint6_notificaciones.sql` y seeds `009_notificaciones.sql`). El **Sprint 7** (reportes y configuración) fue aprobado en la misma
+enmienda, está **implementado** (migración `006_sprint7_configuracion_seguridad.sql` y seeds `010_configuracion.sql`) y es el último del proyecto.
+
 # 15. Definición funcional del MVP
 
 El MVP se considera demostrable cuando el siguiente flujo puede
@@ -1272,7 +1336,7 @@ Antes de asumirlas como definitivas, el equipo debe decidir:
 -   **Librería complementaria de componentes de UI**: ninguna. Se usa
     Material 3 con tema propio, más `google_fonts`, `data_table_2` (versión
     2.6.0; la 3.x no es compatible con Flutter 3.47) y el set de íconos
-    `lucide_icons_flutter` (pendiente de confirmación del equipo).
+    `lucide_icons_flutter` (confirmado el 2026-10-19 en `/speckit-clarify`).
 -   **Reglas funcionales del Sprint 1**: MECHANIC solo consulta clientes y
     vehículos; un teléfono de cliente repetido avisa y pide confirmación; la
     placa es única y el número de serie es opcional pero único si se captura;
@@ -1291,6 +1355,140 @@ Antes de asumirlas como definitivas, el equipo debe decidir:
 
 - **Login**: se acepta usuario o correo electrónico en el mismo campo para todos los roles.
 - **Estándar de usuarios del MVP**: se fijan cuentas iniciales `admin`, `recepcion` y `mecanico` con contraseñas `Admin2026!`, `Recepcion2026!` y `Mecanico2026!` respectivamente, solo para pruebas locales. Se agrega `username` único a la entidad `User`.
+
+### Decisiones resueltas con Spec Kit para el Sprint 1 (2026-10-19)
+
+- **Interfaz** (`/speckit-clarify`): sin librería complementaria de componentes; íconos
+  `lucide_icons_flutter`; la barra lateral muestra Clientes y Vehículos a los tres roles (el mecánico solo
+  consulta) y Usuarios solo a ADMIN; la pantalla inicial es Clientes; el cambio de contraseña y el cierre de
+  sesión salen del usuario al pie de la barra. No hay Dashboard en este sprint.
+- **Entorno de base de datos**: el nombre de la base (`DB_NAME`) y el de la base de pruebas (`DB_NAME_TEST`, que
+  debe terminar en `_test`) son configurables. Si el servidor ya tiene bases con esos nombres, se usan otras
+  (en el equipo de Jorge: `motorix_sdd` y `motorix_sdd_test`). El usuario dedicado lo crea
+  `database/scripts/crear-entorno.ps1` y no modifica un usuario existente.
+- **Semillas**: las contraseñas del estándar se leen de las variables locales `SEED_PASSWORD_ADMIN`,
+  `SEED_PASSWORD_RECEPCION` y `SEED_PASSWORD_MECANICO` del `.env` (no versionado) al ejecutar `npm run seed`.
+- **Clientes**: el teléfono se guarda con 10 dígitos; un teléfono repetido responde 409 `DUPLICATE_PHONE` y se
+  acepta reenviando con `confirmDuplicatePhone: true`; desactivar es lógico (se conserva la información).
+- **Vehículos**: las placas se guardan en mayúsculas y sin espacios; el VIN, si se captura, tiene 17
+  caracteres alfanuméricos; el año va de 1950 al año actual más uno; el propietario no se cambia en este sprint;
+  bajar el kilometraje exige `mileageCorrection: true` (409 `MILEAGE_DECREASE` en caso contrario).
+- **Usuarios**: el nombre de usuario no se cambia al editar; el administrador puede restablecer la contraseña de
+  otro usuario (lo desbloquea); no se puede desactivar ni quitar el rol al último administrador activo
+  (409 `LAST_ADMIN`).
+- **Sesión**: los datos de las pantallas (providers) viven sobre el `Navigator` y se vacían al terminar la
+  sesión.
+
+### Decisiones resueltas con Spec Kit para el Sprint 2 (2026-10-19)
+
+- **Estados de la orden**: `RECIBIDO`, `DIAGNOSTICO`, `EN_REPARACION`, `ESPERANDO_REFACCION`, `TERMINADO`, `ENTREGADO` y
+  `CANCELADA`. El mecánico asignado (o ADMIN) avanza el trabajo hasta Terminado; recepción (o ADMIN) entrega y cancela.
+  `ENTREGADO` y `CANCELADA` son finales. Terminar exige diagnóstico y al menos un servicio o mano de obra. Los cambios de
+  estado quedan en el historial (quién, cuándo y motivo) y se aplican con bloqueo para evitar cambios simultáneos.
+- **Cancelar órdenes** (`/speckit-clarify`): sí existe, solo recepción o administración, antes de Terminado, con motivo
+  obligatorio y confirmación; la orden se conserva como historial.
+- **Mecánico** (`/speckit-clarify`): es obligatorio en toda orden y lo asigna siempre recepción o administración; solo
+  ellos pueden reasignarlo. El mecánico no toma órdenes por su cuenta. `GET /api/mechanics` lista los mecánicos activos
+  para recepción.
+- **Kilometraje de entrada** (`/speckit-clarify`): entero entre 0 y 1,500,000 km. Si es menor al del vehículo se exige
+  corrección explícita (`mileageCorrection`); con 0 km previos se acepta cualquier valor del rango. Al crear la orden el
+  kilometraje del vehículo se actualiza.
+- **Citas** (`/speckit-clarify`): estados `PENDIENTE`, `CONFIRMADA`, `EN_PROCESO`, `COMPLETADA` y `CANCELADA`. No se cancela una
+  cita con orden activa: primero se cancela la orden (la cita vuelve a Confirmada). Sin cancelaciones en cascada. Entregar la
+  orden completa la cita. No se agenda en el pasado y un duplicado (mismo vehículo, fecha y hora) avisa y pide confirmación.
+  Solo ADMIN y RECEPTIONIST ven la agenda.
+- **Folio**: `OS-000123` (el id con ceros), único. **Importes**: `DECIMAL(10,2)`; el importe de la mano de obra es la
+  columna calculada `ROUND(horas × tarifa, 2)` y el total de la orden se recalcula en cada cambio de línea.
+- **Datos de ejemplo**: el seed agrega la cuenta `mecanico2`, citas relativas a la fecha de carga y 7 órdenes de ejemplo.
+
+### Decisiones resueltas con Spec Kit para el Sprint 3 (2026-10-19)
+
+- **Historial del vehículo** (`/speckit-clarify`): vista calculada sobre las órdenes `TERMINADO` y `ENTREGADO`, sin tabla
+  propia; la fecha del servicio es la del cambio a Terminado y el kilometraje es `COALESCE(serviceMileage, entryMileage)`.
+  La orden tiene el nuevo campo opcional `serviceMileage` (entre el kilometraje de entrada y 1,500,000), que además sube
+  el kilometraje del vehículo sin bajarlo nunca.
+- **Mantenimientos** (`/speckit-clarify`): umbrales fijos de aviso de 15 días y 500 km. La clasificación Normal, Próximo o
+  Vencido se calcula al consultar con el kilometraje actual del vehículo; un mantenimiento nuevo del mismo vehículo y tipo
+  deja el pendiente anterior como Atendido. Solo mecánico y administrador programan; recepción consulta.
+- **Ajustes de inventario** (`/speckit-clarify`): son una diferencia con signo, distinta de cero y con motivo; se muestra el
+  stock resultante y nunca puede quedar negativo. Los movimientos son inmutables: las correcciones son ajustes.
+- **Precios** (`/speckit-clarify`): el precio de venta de una refacción en la orden es siempre el vigente del catálogo y solo
+  el administrador lo cambia; la orden conserva el precio, el código y el nombre del momento. El precio de compra solo lo ve
+  el administrador y el servidor no lo envía a otros roles.
+- **Total de la orden**: servicios + mano de obra + refacciones. Cancelar una orden devuelve sus refacciones al stock.
+- **Datos de ejemplo**: el seed agrega 14 refacciones (una agotada, dos con stock bajo), refacciones usadas en las órdenes
+  de ejemplo y 7 mantenimientos en cada clasificación.
+
+### Decisiones resueltas con Spec Kit para el Sprint 4 (2026-10-19)
+
+- **Mercado Pago** (`/speckit-clarify`): enlace de pago en modo de pruebas (sandbox), con código QR; el cliente paga en la página de
+  Mercado Pago y Motorix nunca captura datos de tarjeta. La integración está aislada en `server/integrations/`, usa el `fetch` nativo
+  de Node (sin SDK) y las credenciales viven solo en variables de entorno (`MP_ACCESS_TOKEN`, `MP_WEBHOOK_SECRET`,
+  `MP_NOTIFICATION_URL`). Las notificaciones son públicas pero no se confía en su contenido: se consulta el pago real a Mercado Pago y
+  se aplica de forma idempotente. Límite aceptado: la aprobación tardía de un pago ya cancelado en Motorix se ignora y se concilia
+  fuera del sistema.
+- **Ticket** (`/speckit-clarify`): vista imprimible que se arma al consultarla con los datos vigentes; Motorix no genera ni guarda PDF.
+  "Imprimir" abre una página HTML con estilos de impresión en el navegador mediante un token de 5 minutos firmado con otra clave que la
+  de sesión. Un ticket por orden (`TK-000123`); generarlo de nuevo devuelve el mismo folio.
+- **Pagos parciales** (`/speckit-clarify`): permitidos; el saldo se protege bloqueando la orden en la transacción y los pagos
+  Pendientes de Mercado Pago reservan su importe. Estados `PENDIENTE`, `PAGADO`, `RECHAZADO` y `CANCELADO`; los pagos nunca se eliminan.
+- **Reembolsos** (`/speckit-clarify`): fuera del sistema; un pago Pagado no se modifica ni se revierte.
+- **Panel de control** (`/speckit-clarify`): periodos fijos (hoy, mes en curso y próximos 7 días), sin selector de fechas; exclusivo del
+  administrador y calculado al abrirlo reutilizando los módulos de origen, sin copias.
+- **IVA**: no se maneja; el subtotal del ticket es igual al total de la orden.
+- **Datos de ejemplo**: el seed agrega pagos en distintos métodos y estados y el ticket de la orden entregada.
+
+### Decisiones resueltas con Spec Kit para el Sprint 5 (2026-11-03)
+
+- **Alcance** (hallazgo H-02 del aseguramiento de la calidad): los Sprints 3 y 4 ya dejaron los precios de las refacciones, el precio
+  guardado en la línea, el total con refacciones, el cobro y el ticket. El Sprint 5 los endurece y los demuestra con pruebas; no agrega
+  tablas, migraciones ni seeds.
+- **Visibilidad por rol** (`/speckit-clarify`): el mecánico no recibe ningún precio ni importe de refacciones ni el total de la orden
+  (inventario, órdenes e historial del vehículo); recepción no recibe el precio de compra. Se aplica en `server/services/serializers.js`.
+- **Venta menor al costo** (`/speckit-clarify`): se avisa y se pide confirmación explícita (`confirmBelowCost`); un precio de venta 0 se
+  permite.
+- **Límite de importes** (`/speckit-clarify`): 99,999,999.99 para el precio, la línea y el total (`409 AMOUNT_LIMIT_EXCEEDED`).
+- **Corrección de precios** (`/speckit-clarify`): no se corrige a mano el precio de una línea; se quita la refacción y se agrega de nuevo.
+- **Ticket**: se sigue armando al consultarlo; una orden Terminada solo pasa a Entregada y no cambia sus líneas, así que el ticket emitido
+  no varía.
+
+### Decisiones resueltas con Spec Kit para el Sprint 6 (2026-11-24)
+
+- **Calidad de los requisitos** (`/speckit-checklist`, 40 puntos): se corrigieron huecos de la especificación (identidad del aviso, qué ve
+  cada rol, qué cuenta como mismo hecho y qué abre cada aviso) antes de planear.
+- **Orden detenida** (`/speckit-clarify`): 72 horas o más sin cambio de estado, medido con el historial de estados y la hora de MySQL (no
+  con `updatedAt`, que cambia al editar líneas). Los valores de este sprint (72 horas, 60 segundos y 10 avisos por tipo) son fijos.
+- **Identidad del aviso** (`/speckit-clarify`): tipo, objeto y estado; un aviso que empeora reaparece como no leído y la lectura de un aviso
+  inexistente se descarta al consultar.
+- **Marcar como leído** (`/speckit-clarify`): `404` si el tipo no corresponde al rol; `200` sin efecto si el aviso ya no existe o es de una
+  orden ajena (no revela si existe).
+- **Clientes por avisar** (`/speckit-clarify`): registro único por (tipo de hecho, hecho); un hecho nuevo (otra orden, otra cita o el mismo
+  mantenimiento con otra clasificación) vuelve a aparecer; `409 NOTICE_NOT_APPLICABLE` si el hecho ya no aplica. Los clientes desactivados
+  no generan avisos.
+- **Hallazgos de la revisión del código** (documento de aseguramiento de calidad): no existía `StockAlertsProvider` (se creó la insignia de
+  Inventario desde el centro de avisos), el insumo hablaba de otra numeración de migración y del seguimiento por `updatedAt`.
+
+### Decisiones resueltas con Spec Kit para el Sprint 7 (2026-11-25)
+
+- **Exportación** (`/speckit-clarify`): CSV (UTF-8 con BOM) con un enlace de corta vida, sin dependencias nuevas; las celdas que empiezan con
+  `=`, `+`, `-` o `@` se neutralizan.
+- **Entrega en dos partes**: 7A (configuración, catálogo, ticket, términos y seguridad) antes de la 7B (reportes).
+- **Instantánea del ticket** y **tipo de servicio opcional** en las líneas (las existentes quedan sin tipo).
+- **Reportes**: rango libre de hasta 366 días en hora local, productividad por órdenes terminadas y mano de obra, rotación contra la existencia
+  actual, margen «sin costo» con precio de compra 0, y exclusivos del administrador.
+- **Términos**: versión 1 sembrada, nuevas versiones publicadas desde la aplicación, una aceptación por versión, quien publica acepta su versión.
+- **Bitácora**: lista cerrada de acciones y de campos; sin edición, borrado ni exportación.
+- **Inactividad**: 30 minutos para todos los roles, validada en el servidor.
+- **Hallazgos de la revisión del código** (documento de aseguramiento de calidad): no existía `helmet`, las variables del taller son
+  `WORKSHOP_*`, los márgenes eran constantes de 15 días y 500 km, la política de contraseñas ya existía y el ticket no guardaba instantánea.
+
+### Deuda técnica declarada al cierre del proyecto
+
+- El costo de las refacciones en los reportes es el precio de compra vigente (las líneas de orden no guardan el costo); un cambio posterior del
+  precio de compra cambia el margen histórico.
+- La rotación usa la existencia actual, no la existencia promedio del periodo.
+- Los textos de los términos y del aviso de privacidad son una plantilla que el taller debe revisar con quien corresponda.
+- Quedan fuera del proyecto: mensajería al cliente, hosting y despliegue, respaldos, HTTPS, cifrado en disco y doble factor.
 
 CLAUDE puede proponer opciones para estas decisiones, pero no debe
 introducir dependencias grandes sin justificar su necesidad.

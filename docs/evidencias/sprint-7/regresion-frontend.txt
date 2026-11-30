@@ -1,0 +1,4 @@
+DataTable2 built: 0ms
+DataTable2 built: 0ms
+00:44 +365: All tests passed!
+No issues found! (ran in 7.0s)

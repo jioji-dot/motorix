@@ -231,8 +231,10 @@ Citas
 Órdenes de servicio
 Mantenimientos
 Inventario
+Clientes por avisar
 Pagos
 Tickets
+Reportes
 Usuarios
 Configuración
 Cerrar sesión
@@ -246,7 +248,7 @@ Cerrar sesión
 
 ### Header
 
-Nombre de sección, buscador cuando sea útil, notificaciones, usuario actual y rol.
+Nombre de sección, buscador cuando sea útil, notificaciones (la campana, ver [8.8](#88-centro-de-notificaciones-y-clientes-por-avisar)), usuario actual y rol.
 
 ---
 
@@ -293,6 +295,7 @@ Antes de ejecutar cualquiera de las siguientes acciones, el sistema **DEBE** mos
 - Cancelar, anular o marcar como entregada una orden de servicio.
 - Eliminar o desactivar cualquier registro (clientes, vehículos, usuarios, refacciones).
 - Registrar un pago de forma definitiva.
+- Guardar una refacción con un precio de venta menor al de compra (el aviso dice que la venta es menor al costo; el administrador debe confirmar de forma explícita).
 - Salir de un formulario con cambios sin guardar (por ejemplo, al pulsar "atrás" o cerrar la ventana).
 - Cualquier otra operación que el equipo considere destructiva o irreversible.
 
@@ -303,6 +306,76 @@ El diálogo debe ser breve, claro y en español. Texto sugerido:
 ### 8.6 Tarjetas
 
 Usar `Card` solo para agrupar contenido que lo necesite (indicadores del dashboard, resúmenes). **Por defecto, no usar tarjetas:** preferir tablas, listas y divisores.
+
+### 8.7 Información financiera según el rol
+
+Las pantallas **NO DEBEN mostrar** datos que el servidor no entrega al rol de la persona que las usa:
+
+- El **precio de compra** solo se muestra al administrador.
+- El **mecánico** no ve ningún precio ni importe de refacciones ni el total de la orden: la pantalla omite esas columnas, etiquetas y totales **sin dejar marcadores de posición** (nada de ceros, guiones ni textos como "No disponible" que parezcan un importe). Sí ve los importes de servicios y de mano de obra.
+- Los modelos del cliente tratan esos campos como opcionales: si no llegan, no se dibujan.
+
+### 8.8 Centro de notificaciones y clientes por avisar
+
+**Campana** (encabezado, a la izquierda del usuario):
+
+- Ícono de campana del set `lucide_icons_flutter` con `Badge` que muestra el número de avisos **no leídos**; sin avisos no muestra número y con más de 99 muestra «99+».
+- `Tooltip` «Notificaciones» (botón solo con ícono), operable con el teclado, foco visible y cierre del panel con la tecla Escape.
+- El contador se actualiza al iniciar sesión, al cambiar de módulo y cada 60 segundos; un fallo de la consulta periódica no muestra mensajes emergentes y conserva el último número.
+
+**Panel de avisos** (se abre bajo la campana):
+
+- Avisos agrupados por tipo, con el título del grupo y su total; hasta 10 avisos por grupo y, si hay más, el texto «y N más en el módulo» sin perder el conteo.
+- Cada aviso muestra título, detalle corto, un chip de estado y las acciones «Abrir» y «Marcar como leído»; un aviso leído se atenúa (`textSecondary`) y no cuenta en la campana.
+- Colores de estado: `warning` para mantenimiento próximo y stock bajo, `danger` para mantenimiento vencido, stock agotado y orden detenida, y gris para la cita del día.
+- Estados: **cargando** con un indicador discreto, **vacío** con «No tienes avisos pendientes» y sin ilustraciones, y **error** con un mensaje en español, sin trazas, y el botón «Reintentar».
+- Los avisos del panel no muestran teléfonos.
+
+**Insignias del menú:** el ícono de Inventario muestra una insignia con las alertas de stock (bajo y agotado) solo para el administrador, y la sección «Clientes por avisar» muestra una insignia con los clientes pendientes. Sin pendientes, no se muestran. Ambas salen de la misma consulta de la campana.
+
+**Sección «Clientes por avisar»** (administración y recepción):
+
+- Tabla densa con cliente, **teléfono**, vehículo (placa), motivo (chip: vehículo listo, cita de mañana, mantenimiento próximo o vencido), fecha del hecho y la acción «Marcar como avisado».
+- Marcar como avisado abre un diálogo con una nota opcional de hasta 255 caracteres y los botones «Confirmar» y «Cancelar»; al confirmar, el cliente sale de la lista y se muestra un aviso de éxito. Si el hecho ya no aplica, se muestra el mensaje del servidor y la lista se actualiza.
+- La aplicación no envía mensajes al cliente: la tabla indica que la persona debe llamar o avisar en persona.
+- Estados: cargando, vacío («No hay clientes por avisar») y error con «Reintentar».
+- La sección no aparece en el menú del mecánico.
+
+### 8.9 Configuración (solo administrador)
+
+Sección del menú «Configuración» con **pestañas** (`TabBar`): **Taller**, **Tipos de servicio**, **Términos** y **Bitácora**.
+
+- **Taller**: formulario con nombre (obligatorio), dirección y teléfono del taller, y los dos márgenes de «Próximo» (días y kilómetros) con su explicación en una línea («Un mantenimiento es Próximo cuando faltan estos días o estos kilómetros»). Botón «Guardar» deshabilitado mientras no haya cambios; al guardar, aviso de éxito; los errores del servidor se muestran junto al campo. Debajo, una nota con los valores predeterminados.
+- **Tipos de servicio**: tabla con nombre, intervalo en días, intervalo en kilómetros y estado (chip Activo o Inactivo), y la acción «Nuevo tipo». El diálogo de alta y edición pide el nombre y al menos un intervalo; desactivar pide confirmación y explica que las órdenes que ya lo usan conservan el tipo.
+- **Términos**: muestra la versión vigente con su fecha, el texto con desplazamiento, quién la aceptó y quién falta, y el formulario «Publicar versión nueva» (dos campos de texto largos: términos y aviso de privacidad) con confirmación.
+- **Bitácora**: tabla de solo lectura con fecha y hora, usuario, acción en español y entidad, con filtros por fecha, usuario y acción y paginación; sin botones de editar, borrar ni exportar.
+- Estados de cada pestaña: **cargando**, **vacío** («Todavía no hay registros») y **error** con «Reintentar». La sección no aparece en el menú de recepción ni del mecánico.
+
+### 8.10 Reportes (solo administrador)
+
+Sección «Reportes» con un selector de reporte (chips o pestañas): **Ingresos**, **Servicios frecuentes**, **Productividad**, **Refacciones** y **Rotación**.
+
+- **Filtros**: rango de fechas (desde y hasta) con atajos «Este mes», «Mes pasado» y «Últimos 12 meses»; en Ingresos, además, agrupar por día o por mes. Un rango inválido (más de 366 días o con la fecha inicial posterior) muestra el mensaje del servidor junto al filtro.
+- **Contenido**: tarjeta de totales arriba y tabla densa abajo con los importes alineados a la derecha en moneda; «sin costo» se muestra como chip gris en el reporte de refacciones; la rotación sin existencia muestra «Sin existencia».
+- **Exportar**: botón «Exportar CSV» en la barra del reporte; abre el enlace de descarga y avisa si falla.
+- Estados: **cargando**, **vacío** («No hay información en este periodo») y **error** con «Reintentar».
+
+### 8.11 Términos y condiciones al ingresar
+
+Pantalla a pantalla completa que aparece después de iniciar sesión cuando el usuario no ha aceptado la versión vigente:
+
+- Título «Términos y condiciones y aviso de privacidad», la versión y su fecha, y el texto con desplazamiento.
+- Dos botones: «Aceptar y continuar» (primario) y «Rechazar y salir» (secundario, cierra la sesión). No hay otra salida de la pantalla.
+- Si el servidor responde `TERMS_NOT_ACCEPTED` con la sesión abierta, la misma pantalla cubre la aplicación.
+- Estados: cargando el texto y error con «Reintentar».
+
+### 8.12 Cierre de sesión por inactividad
+
+Tras 30 minutos sin tocar, escribir ni desplazarse, la sesión se cierra y la pantalla de inicio de sesión muestra, sobre el formulario, el mensaje «Tu sesión se cerró por inactividad. Inicia sesión de nuevo.» No hay cuenta regresiva ni ventanas emergentes. La consulta automática de avisos no cuenta como actividad.
+
+### 8.13 Ticket con próximo servicio
+
+Bajo los totales, una línea «Próximo servicio» con el nombre del servicio, la fecha y el kilometraje (por ejemplo, «Cambio de aceite · 24/05/2027 · 45,000 km»); si la orden no tiene un tipo de servicio con intervalo, la línea no aparece. Los datos del taller del encabezado salen de la instantánea del ticket.
 
 ---
 
@@ -352,8 +425,8 @@ Una pantalla se considera terminada cuando:
 
 ## 12. Decisiones pendientes
 
-- [ ] Librería complementaria de componentes (`shadcn_ui` u otra, o ninguna).
-- [ ] Set de íconos definitivo.
+- [x] Librería complementaria de componentes: ninguna (decidido el 2026-10-19 en `/speckit-clarify`).
+- [x] Set de íconos definitivo: `lucide_icons_flutter` (decidido el 2026-10-19).
 - [ ] Si habrá modo oscuro después del MVP (por ahora, solo tema claro).
 - [ ] Logotipo e identidad de Motorix.
 - [ ] Tipos exactos de gráficas del dashboard (dona, barras, línea) y qué indicadores se muestran en cada sprint.
