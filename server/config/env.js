@@ -24,6 +24,9 @@ export const env = {
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD,
     database: process.env.DB_NAME,
+    // TiDB Cloud exige conexión cifrada: DB_SSL=true. DB_TIME_ZONE fija la zona de cada sesión (por ejemplo -06:00).
+    ssl: process.env.DB_SSL === 'true',
+    timeZone: process.env.DB_TIME_ZONE || '',
   },
   jwt: {
     secret: process.env.JWT_SECRET,
@@ -44,4 +47,8 @@ export const env = {
   },
   // Dirección pública del servidor, para armar los enlaces de impresión del ticket.
   publicUrl: process.env.PUBLIC_API_URL || '',
+  // Carpeta con la app web compilada de Flutter; si se indica, la API también sirve la app (despliegue en Render).
+  staticDir: process.env.STATIC_DIR || '',
+  // Detrás del proxy del hospedaje (Render) se confía en X-Forwarded-* para conocer el protocolo https y la IP real.
+  trustProxy: process.env.TRUST_PROXY === 'true',
 };

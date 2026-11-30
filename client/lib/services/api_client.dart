@@ -25,9 +25,17 @@ class ApiException implements Exception {
 
 /// Cliente HTTP de la API de Motorix. El frontend nunca se conecta a la base de datos.
 class ApiClient {
-  ApiClient({http.Client? client, String? baseUrl})
+  /// `API_URL` puede ser relativa (por ejemplo `/api` cuando la API sirve la app en la nube); entonces se resuelve
+  /// contra la dirección de la página (`pageUrl`, por omisión la actual).
+  ApiClient({http.Client? client, String? baseUrl, Uri? pageUrl})
       : _client = client ?? http.Client(),
-        baseUrl = baseUrl ?? const String.fromEnvironment('API_URL', defaultValue: 'http://localhost:3000/api');
+        baseUrl = _absoluta(
+          baseUrl ?? const String.fromEnvironment('API_URL', defaultValue: 'http://localhost:3000/api'),
+          pageUrl,
+        );
+
+  static String _absoluta(String direccion, Uri? pagina) =>
+      direccion.startsWith('/') ? (pagina ?? Uri.base).resolve(direccion).toString() : direccion;
 
   final http.Client _client;
   final String baseUrl;

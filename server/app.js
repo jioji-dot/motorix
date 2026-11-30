@@ -1,6 +1,8 @@
 // Aplicación Express: rutas bajo /api y manejo centralizado de errores.
 import express from 'express';
 import { securityHeaders } from './middlewares/securityHeaders.js';
+import { staticApp } from './middlewares/staticApp.js';
+import { env } from './config/env.js';
 import cors from 'cors';
 import { errorHandler, notFoundHandler } from './middlewares/errorHandler.js';
 import appointmentRoutes from './routes/appointmentRoutes.js';
@@ -23,15 +25,18 @@ import orderRoutes from './routes/orderRoutes.js';
 import userRoutes from './routes/userRoutes.js';
 import vehicleRoutes from './routes/vehicleRoutes.js';
 
-export function createApp() {
+export function createApp({ staticDir, trustProxy = false } = {}) {
   const app = express();
   app.disable('x-powered-by');
+  if (trustProxy) app.set('trust proxy', 1);
   app.use(securityHeaders);
   app.use(cors());
   app.use(express.json());
 
   app.get('/api/health', (_req, res) => res.json({ data: { status: 'ok' } }));
 
+  // Estado de salud para el monitoreo del hospedaje; no requiere sesión ni toca la base.
+  app.get('/api/health', (_req, res) => res.json({ data: { status: 'ok' } }));
   app.use('/api/auth', authRoutes);
   app.use('/api/clients', clientRoutes);
   app.use('/api/vehicles', vehicleRoutes);
@@ -52,9 +57,11 @@ export function createApp() {
   app.use('/api/service-types', serviceTypeRoutes);
   app.use('/api/client-notices', clientNoticeRoutes);
 
+  if (staticDir) app.use(staticApp(staticDir));
+
   app.use(notFoundHandler);
   app.use(errorHandler);
   return app;
 }
 
-export const app = createApp();
+export const app = createApp({ staticDir: env.staticDir, trustProxy: env.trustProxy });

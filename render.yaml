@@ -1,0 +1,50 @@
+# Blueprint de Render: un solo servicio web que sirve la API (/api) y la app web de Flutter (/).
+# La base de datos vive en TiDB Cloud. Ver docs/despliegue.md
+services:
+  - type: web
+    name: motorix
+    runtime: node
+    plan: free
+    region: oregon
+    branch: main
+    healthCheckPath: /api/health
+    buildCommand: |
+      set -e
+      git clone --depth 1 --branch 3.47.5 https://github.com/flutter/flutter.git "$HOME/flutter-sdk"
+      export PATH="$HOME/flutter-sdk/bin:$PATH"
+      flutter config --no-analytics --no-cli-animations
+      cd client
+      flutter pub get
+      flutter build web --release --dart-define=API_URL=/api
+      cd ../server
+      npm ci --omit=dev
+    startCommand: cd server && node server.js
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: NODE_ENV
+        value: production
+      - key: TZ
+        value: America/Mexico_City
+      - key: STATIC_DIR
+        value: ../client/build/web
+      - key: TRUST_PROXY
+        value: "true"
+      - key: DB_SSL
+        value: "true"
+      - key: DB_TIME_ZONE
+        value: "-06:00"
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_HOST
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        value: motorix
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 8h

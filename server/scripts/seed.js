@@ -10,7 +10,7 @@ import mysql from 'mysql2/promise';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { env } from '../config/env.js';
-import { pool } from '../config/db.js';
+import { buildConnectionOptions, pool } from '../config/db.js';
 import * as userModel from '../models/userModel.js';
 
 const carpetaSeeds = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..', 'database', 'seeds');
@@ -41,15 +41,8 @@ async function cargarScriptsSql() {
   const archivos = (await fs.readdir(carpetaSeeds)).filter((nombre) => nombre.endsWith('.sql')).sort();
   if (archivos.length === 0) return;
 
-  const conexion = await mysql.createConnection({
-    host: env.db.host === 'localhost' ? '127.0.0.1' : env.db.host,
-    port: env.db.port,
-    user: env.db.user,
-    password: env.db.password,
-    database: env.db.database,
-    charset: 'utf8mb4',
-    multipleStatements: true,
-  });
+  const conexion = await mysql.createConnection(buildConnectionOptions(env.db, { multipleStatements: true }));
+  if (env.db.timeZone) await conexion.query('SET time_zone = ?', [env.db.timeZone]);
   try {
     for (const archivo of archivos) {
       const sql = await fs.readFile(path.join(carpetaSeeds, archivo), 'utf8');
