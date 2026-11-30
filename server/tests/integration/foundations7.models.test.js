@@ -1,4 +1,5 @@
 // Modelos nuevos del Sprint 7 contra la base de pruebas (FR-005, FR-018, FR-020, FR-024).
+import { hoyLocal } from '../../services/maintenanceClassifier.js';
 import * as auditModel from '../../models/auditModel.js';
 import * as serviceTypeModel from '../../models/serviceTypeModel.js';
 import * as settingsModel from '../../models/settingsModel.js';
@@ -81,7 +82,7 @@ describe('auditModel', () => {
     expect(todas.items[0].action).toBe('USER_CREATED'); // la más reciente primero
     expect((await auditModel.list({ action: 'LOGIN_FAILED', page: 1, pageSize: 10 })).items[0]).toMatchObject({ actorLabel: 'intruso', user: null });
     expect((await auditModel.list({ userId: usuarios.ADMIN.id, page: 1, pageSize: 10 })).total).toBe(2);
-    const hoy = new Date().toISOString().slice(0, 10);
+    const hoy = hoyLocal(); // fecha local: en UTC, después de las 18:00 de México ya es el día siguiente
     expect((await auditModel.list({ from: hoy, to: hoy, page: 1, pageSize: 10 })).total).toBe(3);
     expect((await auditModel.list({ from: '2000-01-01', to: '2000-01-02', page: 1, pageSize: 10 })).total).toBe(0);
   });

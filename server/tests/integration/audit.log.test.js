@@ -1,4 +1,5 @@
 // Bitácora de acciones sensibles y su consulta (Sprint 7, FR-024, FR-025, FR-026, SC-005).
+import { hoyLocal } from '../../services/maintenanceClassifier.js';
 import request from 'supertest';
 import { app } from '../../app.js';
 import { pool } from '../../config/db.js';
@@ -81,7 +82,7 @@ test('la_consulta_ordena_de_la_mas_reciente_filtra_y_pagina', async () => {
   expect(fallidos.body.data.every((e) => e.action === 'LOGIN_FAILED')).toBe(true);
   const delAdmin = await bitacora(usuarios.ADMIN, `?userId=${usuarios.ADMIN.id}&pageSize=100`);
   expect(delAdmin.body.data.every((e) => e.user?.id === usuarios.ADMIN.id)).toBe(true);
-  const hoy = new Date().toISOString().slice(0, 10);
+  const hoy = hoyLocal(); // fecha local: en UTC, después de las 18:00 de México ya es el día siguiente
   expect((await bitacora(usuarios.ADMIN, `?from=${hoy}&to=${hoy}&pageSize=100`)).body.meta.total).toBeGreaterThan(0);
   expect((await bitacora(usuarios.ADMIN, '?from=2000-01-01&to=2000-01-02')).body.meta.total).toBe(0);
   expect((await bitacora(usuarios.ADMIN, '?action=NO_EXISTE')).status).toBe(400);
